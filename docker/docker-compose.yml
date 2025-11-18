@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: threads-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - threads-network
+
+  threads-mcp:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: threads-mcp-server
+    ports:
+      - "8080:8080"
+    environment:
+      - HOST=https://graph.threads.net/
+      - APP_ID=${APP_ID}
+      - APP_SECRET=${APP_SECRET}
+      - REDIRECT_URI=${REDIRECT_URI}
+      - Redis__Host=redis
+      - Redis__User=${REDIS_USER:-}
+      - Redis__Password=${REDIS_PASSWORD:-}
+      - Redis__Database=0
+      - PORT=8080
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - threads-network
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+    driver: local
+
+networks:
+  threads-network:
+    driver: bridge
